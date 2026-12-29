@@ -1,12 +1,13 @@
 import { open, stat } from "node:fs/promises";
+import { resolveLaravelLog } from "./laravel-log.js";
 
 export function followFile(
   file: string,
-  options: { replayLines?: number } = {},
+  options: { replayLines?: number; fromStart?: boolean } = {},
 ): { stop: () => void } {
   let position = 0;
-  let started = false;
-  let missing = false;
+  let started = Boolean(options.fromStart);
+  let missing = Boolean(options.fromStart);
   let pending = "";
   let stopped = false;
 
@@ -60,6 +61,36 @@ async function readTail(file: string, lines: number): Promise<number> {
     return info.size;
   } catch {
     return 0;
+  }
+}
+
+export function followLaravelLog(logsDir: string): { stop: () => void } {
+  let current = "";
+  let follower: { stop: () => void } | null = null;
+  let stopped = false;
+  let first = true;
+
+  const timer = setInterval(() => {
+    void retarget();
+  }, 300);
+  void retarget();
+
+  return {
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+      follower?.stop();
+    },
+  };
+
+  async function retarget(): Promise<void> {
+    if (stopped) return;
+    const target = await resolveLaravelLog(logsDir);
+    if (target.file === current) return;
+    follower?.stop();
+    current = target.file;
+    follower = followFile(current, { fromStart: !first || !target.exists });
+    first = false;
   }
 }
 

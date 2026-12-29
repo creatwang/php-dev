@@ -2,7 +2,7 @@
 
 在 Windows 上用一份 Nginx 和 `php-cgi.exe` 切换本地 PHP 项目。工具负责询问配置、写入 Nginx 站点、启动和停止进程。PHP 代码仍由 `php-cgi.exe` 执行，Xdebug 仍使用这份 PHP 自己的 `php.ini`。
 
-第一版只支持 Windows，并且只支持 Laravel。`dev` 跟随的日志是项目里的 `storage\logs\laravel.log`。
+第一版只支持 Windows，并且只支持 Laravel。`dev` 跟随项目里的 Laravel 日志：有 `storage\logs\laravel.log` 就看这个文件，按天分割时看当天的 `storage\logs\laravel-日期.log`。
 
 ## 环境
 
@@ -93,7 +93,7 @@ pdev log
 pdev stop
 ```
 
-`dev` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并只跟着刷该项目的 `storage\logs\laravel.log`。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
+`dev` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并跟着刷该项目的 Laravel 日志。单文件通道看 `storage\logs\laravel.log`，按天分割看当天的 `storage\logs\laravel-日期.log`。日志文件还不存在时会提示，等项目写出后再跟上。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
 
 `log` 输出 Nginx 的 `logs\error.log`。按 `Ctrl+C` 只停止查看，不会关闭站点。
 

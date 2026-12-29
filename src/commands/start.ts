@@ -1,4 +1,3 @@
-import path from "node:path";
 import { cancel, intro, isCancel, log, select, spinner } from "@clack/prompts";
 import { lanAddresses, publicAddress } from "../address.js";
 import {
@@ -10,7 +9,8 @@ import {
   type AppConfig,
   type Project,
 } from "../config.js";
-import { followFile } from "../follow.js";
+import { followLaravelLog } from "../follow.js";
+import { laravelLogsDir, resolveLaravelLog } from "../laravel-log.js";
 import { updateSiteFastcgi, updateSiteRoot } from "../nginx.js";
 import { startOrReloadNginx, startPhpCgi, stopManagedSync } from "../process.js";
 import { bad, field, fieldGap, good, hint, link, nameText, title, warn } from "../style.js";
@@ -60,12 +60,16 @@ export async function start(portArg?: string): Promise<void> {
   const externalIp = await externalIpPromise;
   printReady(config, project.name, project.publicDir, externalIp, fastcgiPort);
 
-  const logFile = path.join(path.dirname(project.publicDir), "storage", "logs", "laravel.log");
-  console.log(field("Laravel 日志", logFile));
+  const logsDir = laravelLogsDir(project.publicDir);
+  const logTarget = await resolveLaravelLog(logsDir);
+  console.log(field("Laravel 日志", logTarget.file));
+  if (!logTarget.exists) {
+    console.log(warn(`还没有这个日志文件。项目写出日志后会自动跟上。`));
+  }
   console.log(hint("Ctrl+C 停止 Nginx 和 php-cgi"));
   console.log("");
 
-  const follower = followFile(logFile);
+  const follower = followLaravelLog(logsDir);
   await new Promise<void>(() => {
     watchForStop(() => {
       follower.stop();
