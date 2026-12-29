@@ -69,10 +69,12 @@ async function runOne(
     status: result.status,
     commit,
   });
-  if (result.error && commit === "无") {
-    return { status: result.status, text: `${text}  ${result.error}` };
-  }
-  return { status: result.status, text };
+  const extras = [
+    result.error && (commit === "无" || result.status !== "成功") ? result.error : "",
+    result.status !== "成功" && result.buildUrl ? result.buildUrl : "",
+    result.status !== "成功" && result.logTail ? result.logTail : "",
+  ].filter(Boolean);
+  return { status: result.status, text: extras.length > 0 ? `${text}\n${extras.join("\n")}` : text };
 }
 
 function sessionFor(server: DeployServer, sessions: Map<string, Promise<JenkinsSession>>) {

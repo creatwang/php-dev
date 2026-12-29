@@ -21,6 +21,8 @@ export type JenkinsJobResult = {
   sha?: string;
   message?: string;
   error?: string;
+  buildUrl?: string;
+  logTail?: string;
 };
 
 type Crumb = { field: string; value: string };
@@ -55,17 +57,26 @@ export async function runJenkinsJob(input: JenkinsJobInput): Promise<JenkinsJobR
     const buildUrl = await waitForQueue(session, queueUrl, started, timeoutMs, pollMs);
     if (!buildUrl) return { status: "超时", error: `${input.job} 等待构建超时` };
     const build = await waitForBuild(session, buildUrl, started, timeoutMs, pollMs);
-    if (!build) return { status: "超时", error: `${input.job} 等待构建超时` };
+    if (!build) {
+      return {
+        status: "超时",
+        error: `${input.job} 等待构建超时`,
+        buildUrl,
+        logTail: await readConsoleTail(session, buildUrl),
+      };
+    }
 
     const revision = readRevision(build);
     if (build.result === "SUCCESS") {
-      return { status: "成功", sha: revision.sha, message: revision.message };
+      return { status: "成功", sha: revision.sha, message: revision.message, buildUrl };
     }
     return {
       status: "失败",
       sha: revision.sha,
       message: revision.message,
       error: `${input.job} 构建失败`,
+      buildUrl,
+      logTail: await readConsoleTail(session, buildUrl),
     };
   } catch (error) {
     return { status: "失败", error: error instanceof Error ? error.message : String(error) };
@@ -162,6 +173,27 @@ type JenkinsBuild = {
   changeSets?: Array<{ items?: Array<{ commitId?: string; msg?: string; comment?: string }> }>;
   changeSet?: { items?: Array<{ commitId?: string; msg?: string; comment?: string }> };
 };
+
+async function readConsoleTail(session: JenkinsSession, buildUrl: string): Promise<string> {
+  try {
+    const response = await request(
+      session.fetchImpl,
+      `${buildUrl}consoleText`,
+      { headers: { Authorization: session.auth } },
+      session.base,
+    );
+    if (!response.ok) return "";
+    const text = await response.text();
+    return text
+      .split(/\r?\n/)
+      .filter((line, index, all) => line.length > 0 || index < all.length - 1)
+      .slice(-20)
+      .join("\n")
+      .trimEnd();
+  } catch {
+    return "";
+  }
+}
 
 function readRevision(build: JenkinsBuild): { sha?: string; message?: string } {
   const sha = build.actions?.map((item) => item.lastBuiltRevision?.SHA1).find(Boolean);

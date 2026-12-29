@@ -92,11 +92,16 @@ pdev update -php
 pdev dev
 pdev dev pdms
 pdev dev -p 4523
+pdev status
+pdev list
+pdev doctor
 pdev log
 pdev stop
 ```
 
-`dev` 把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。可以写项目备注名，例如 `pdev dev pdms`。不写名字时，有上次的项目就继续启动它；还没有上次记录、又配了多个项目，才用上下箭头选择。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。工具会等到 80 和 FastCGI 端口都开始监听，再提示启动成功。启动失败时会打印 Nginx 错误日志末尾。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并跟着刷该项目的 Laravel 日志。单文件通道看 `storage\logs\laravel.log`，按天分割看当天的 `storage\logs\laravel-日期.log`。日志文件还不存在时会提示，等项目写出后再跟上。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
+`dev` 把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。可以写项目备注名，例如 `pdev dev pdms`。不写名字时，有上次的项目就继续启动它；还没有上次记录、又配了多个项目，才用上下箭头选择。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。配了域名但 hosts 里还没有时，启动时会提示要加的那一行。工具会等到 80 和 FastCGI 端口都开始监听，再提示启动成功。启动失败时会打印 Nginx 错误日志末尾。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并跟着刷该项目的 Laravel 日志。单文件通道看 `storage\logs\laravel.log`，按天分割看当天的 `storage\logs\laravel-日期.log`。日志文件还不存在时会提示，等项目写出后再跟上。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
+
+`status` 打印当前项目、域名、HTTP 端口、FastCGI 端口，以及 Nginx 和 `php-cgi` 是否在运行。`list` 列出已配置项目，并标出上次启动和当前站点。`doctor` 检查 Nginx 目录、`php-cgi`、项目目录、站点文件、hosts 和端口占用。
 
 `log` 输出 Nginx 的 `logs\error.log`。按 `Ctrl+C` 只停止查看，不会关闭站点。
 
@@ -155,7 +160,7 @@ pdev deploy
 pdev deploy 测试服
 ```
 
-`pdev deploy 测试服` 直接启动这一组。不写组名时，先列出组再选。命令会同时触发组里的任务，哪个先结束就先打印哪一行，以及 `短id:备注`。这一列最多 80 个字符。一个任务失败不影响其他任务。用户名或 Token 不对时，会提示 Token 可能已过期或被撤销，需要更新当前目录的 `pdev-deploy.yml`。`Ctrl+C` 只停止本地等待，Jenkins 上已经开始的构建会继续跑。
+`pdev deploy 测试服` 直接启动这一组。不写组名时，先列出组再选。命令会同时触发组里的任务，哪个先结束就先打印哪一行，以及 `短id:备注`。这一列最多 80 个字符。一个任务失败不影响其他任务。构建失败时会打印这次构建的地址，以及控制台日志末尾。用户名或 Token 不对时，会提示 Token 可能已过期或被撤销，需要更新当前目录的 `pdev-deploy.yml`。`Ctrl+C` 只停止本地等待，Jenkins 上已经开始的构建会继续跑。
 
 ## 调试
 

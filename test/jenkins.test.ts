@@ -54,6 +54,50 @@ describe("runJenkinsJob", () => {
     assert.equal(calls.some((item) => item.startsWith("POST ")), true);
   });
 
+  test("returns the build url and console tail when the build fails", async () => {
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/crumbIssuer/api/json")) {
+        return jsonResponse({ crumbRequestField: "Jenkins-Crumb", crumb: "abc" });
+      }
+      if (url.includes("/job/pdms-back/build") && init?.method === "POST") {
+        return new Response(null, {
+          status: 201,
+          headers: { location: "http://10.0.0.1:8080/queue/item/9/" },
+        });
+      }
+      if (url.includes("/queue/item/9/api/json")) {
+        return jsonResponse({ executable: { number: 12, url: "http://10.0.0.1:8080/job/pdms-back/12/" } });
+      }
+      if (url.includes("/job/pdms-back/12/consoleText")) {
+        return new Response("step 1\nstep 2\nERROR: build failed\n", { status: 200 });
+      }
+      if (url.includes("/job/pdms-back/12/api/json")) {
+        return jsonResponse({
+          building: false,
+          result: "FAILURE",
+          actions: [{ lastBuiltRevision: { SHA1: "d4e5f6a7b8c9" } }],
+          changeSets: [{ items: [{ commitId: "d4e5f6a7b8c9", msg: "更新首页接口" }] }],
+        });
+      }
+      return new Response("missing", { status: 404 });
+    };
+
+    const result = await runJenkinsJob({
+      url: "http://10.0.0.1:8080",
+      user: "admin",
+      token: "token-a",
+      job: "pdms-back",
+      fetchImpl,
+      pollMs: 1,
+      timeoutMs: 1000,
+    });
+
+    assert.equal(result.status, "失败");
+    assert.equal(result.buildUrl, "http://10.0.0.1:8080/job/pdms-back/12/");
+    assert.match(result.logTail ?? "", /ERROR: build failed/);
+  });
+
   test("reports unauthorized credentials", async () => {
     const fetchImpl: typeof fetch = async (input) => {
       const url = String(input);

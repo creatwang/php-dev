@@ -15,6 +15,7 @@ import { laravelLogsDir, resolveLaravelLog } from "../laravel-log.js";
 import { nginxExe, updateSiteFastcgi, updateSiteRoot } from "../nginx.js";
 import { listenersOnManagedPorts, startOrReloadNginx, startPhpCgi, stopManagedSync } from "../process.js";
 import { readLogTail, waitUntilPortsListen } from "../ready.js";
+import { missingHostsHint } from "../hosts.js";
 import { resolveStartProject } from "../start-project.js";
 import { bad, field, fieldGap, good, hint, link, nameText, title, warn } from "../style.js";
 import { samePath, siteUrl, toNginxPath } from "../text.js";
@@ -37,6 +38,8 @@ export async function start(portArg?: string, projectArg?: string): Promise<void
   }
 
   intro("pdev dev");
+  const hostsHint = missingHostsHint(config.host);
+  if (hostsHint) log.warn(hostsHint);
   const project = await chooseProject(config.projects, projectArg, config.lastProject);
   if (!project) return;
 

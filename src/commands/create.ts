@@ -18,6 +18,7 @@ import {
   syncNginx,
 } from "../nginx.js";
 import { findPhpCgi, killPortCommand, listenersOnManagedPorts } from "../process.js";
+import { hostsHas } from "../hosts.js";
 import { isForcedHttps, samePath, siteUrl } from "../text.js";
 
 interface Check {
@@ -339,12 +340,6 @@ function printCheck(check: Check): void {
   for (const command of check.commands ?? []) {
     console.log(`    ${pc.bold("结束进程：")} ${pc.bold(pc.cyan(command))}`);
   }
-}
-
-function hostsHas(host: string): boolean {
-  const hosts = readFileSync("C:\\Windows\\System32\\drivers\\etc\\hosts", "utf8");
-  const escaped = host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^\\s*127\\.0\\.0\\.1\\s+${escaped}(\\s|$)`, "im").test(hosts);
 }
 
 function validatePublicDir(dir: string): true | string {

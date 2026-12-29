@@ -1,6 +1,6 @@
 {
   "name": "php-dev",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "在 Windows 上用 Nginx 和 php-cgi 切换本地 PHP 项目",
   "type": "module",
   "bin": {
@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/cli.js",
-    "test": "tsc && node --test test/uninstall.test.ts test/laravel-log.test.ts test/dev-start.test.ts test/init-setup.test.ts test/update-flag.test.ts test/remove-project.test.ts test/deploy-config.test.ts test/deploy-format.test.ts test/jenkins.test.ts"
+    "test": "tsc && node --test test/uninstall.test.ts test/laravel-log.test.ts test/dev-start.test.ts test/init-setup.test.ts test/update-flag.test.ts test/remove-project.test.ts test/deploy-config.test.ts test/deploy-format.test.ts test/jenkins.test.ts test/local-status.test.ts"
   },
   "engines": {
     "node": ">=20"

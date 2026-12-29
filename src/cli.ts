@@ -17,6 +17,8 @@ import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
 import { uninstall } from "./commands/uninstall.js";
 import { deploy } from "./commands/deploy.js";
+import { doctor } from "./commands/doctor.js";
+import { printProjectList, printStatus } from "./commands/status.js";
 
 const packageJson = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8"),
@@ -67,6 +69,9 @@ program
   .description("按当前目录的 pdev-deploy.yml 触发 Jenkins 任务。可写组名：pdev deploy 测试服")
   .argument("[group]", "组名。省略时列出组来选")
   .action((group?: string) => deploy(group));
+program.command("status").description("查看当前项目、端口和进程状态").action(printStatus);
+program.command("list").description("列出已配置的项目").action(printProjectList);
+program.command("doctor").description("检查 Nginx、PHP、站点、hosts 和端口").action(doctor);
 program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
 program
