@@ -131,6 +131,27 @@ php artisan queue:你输入的模式 你输入的驱动 --queue=选中的队列
 
 列表里靠前的队列先被处理。按 `Ctrl+C` 只停这个队列进程，不停 Nginx 和站点。
 
+## Jenkins 部署
+
+这是临时命令，不依赖 `pdev init`。在当前目录放 `pdev-deploy.yml`，按组分好 Jenkins 地址、用户名、API Token 和任务名。这份文件含 Token，不要提交到 Git。
+
+```yaml
+测试服:
+  - url: http://10.0.0.1:8080
+    user: admin
+    token: your-api-token
+    jobs:
+      - pdms-back
+      - pdms-front
+```
+
+```powershell
+pdev deploy
+pdev deploy 测试服
+```
+
+`pdev deploy 测试服` 直接启动这一组。不写组名时，先列出组再选。命令会同时触发组里的任务，等到构建结束，打印成功或失败，以及 `短id:备注`。一个任务失败不影响其他任务。`Ctrl+C` 只停止本地等待，Jenkins 上已经开始的构建会继续跑。
+
 ## 调试
 
 `php-cgi.exe` 启动时不加 `-n`，因此会加载它旁边的 `php.ini`。其中如果有：

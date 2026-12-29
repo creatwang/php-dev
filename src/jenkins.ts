@@ -1,0 +1,184 @@
+export type JenkinsJobInput = {
+  url: string;
+  user: string;
+  token: string;
+  job: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  pollMs?: number;
+};
+
+export type JenkinsJobResult = {
+  status: "成功" | "失败" | "超时";
+  sha?: string;
+  message?: string;
+  error?: string;
+};
+
+type Crumb = { field: string; value: string };
+
+const defaultTimeoutMs = 30 * 60 * 1000;
+const defaultPollMs = 2000;
+
+export async function runJenkinsJob(input: JenkinsJobInput): Promise<JenkinsJobResult> {
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
+  const pollMs = input.pollMs ?? defaultPollMs;
+  const base = input.url.replace(/\/+$/, "");
+  const auth = basicAuth(input.user, input.token);
+  const started = Date.now();
+
+  try {
+    const crumb = await readCrumb(fetchImpl, base, auth);
+    const queueUrl = await triggerBuild(fetchImpl, base, input.job, auth, crumb);
+    const buildUrl = await waitForQueue(fetchImpl, queueUrl, auth, started, timeoutMs, pollMs);
+    if (!buildUrl) return { status: "超时", error: `${input.job} 等待构建超时` };
+    const build = await waitForBuild(fetchImpl, buildUrl, auth, started, timeoutMs, pollMs);
+    if (!build) return { status: "超时", error: `${input.job} 等待构建超时` };
+
+    const revision = readRevision(build);
+    if (build.result === "SUCCESS") {
+      return { status: "成功", sha: revision.sha, message: revision.message };
+    }
+    return {
+      status: "失败",
+      sha: revision.sha,
+      message: revision.message,
+      error: `${input.job} 构建失败`,
+    };
+  } catch (error) {
+    return { status: "失败", error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function readCrumb(fetchImpl: typeof fetch, base: string, auth: string): Promise<Crumb | undefined> {
+  const response = await request(fetchImpl, `${base}/crumbIssuer/api/json`, { headers: { Authorization: auth } }, base);
+  if (response.status === 404) return undefined;
+  if (response.status === 401 || response.status === 403) {
+    throw new Error(`${base} 未授权`);
+  }
+  if (!response.ok) return undefined;
+  const body = (await response.json()) as { crumbRequestField?: string; crumb?: string };
+  if (!body.crumbRequestField || !body.crumb) return undefined;
+  return { field: body.crumbRequestField, value: body.crumb };
+}
+
+async function triggerBuild(
+  fetchImpl: typeof fetch,
+  base: string,
+  job: string,
+  auth: string,
+  crumb?: Crumb,
+): Promise<string> {
+  const headers: Record<string, string> = { Authorization: auth };
+  if (crumb) headers[crumb.field] = crumb.value;
+  const response = await request(
+    fetchImpl,
+    `${base}${jobPath(job)}/build`,
+    { method: "POST", headers },
+    base,
+  );
+  if (response.status === 401 || response.status === 403) throw new Error(`${base} 未授权`);
+  if (response.status === 404) throw new Error(`${base} 没有任务 ${job}`);
+  if (response.status !== 201 && response.status !== 200) {
+    throw new Error(`${base} 触发 ${job} 失败`);
+  }
+  const location = response.headers.get("location");
+  if (!location) throw new Error(`${base} 触发 ${job} 后没有返回队列地址`);
+  const absolute = new URL(location, `${base}/`).toString();
+  return absolute.endsWith("/") ? absolute : `${absolute}/`;
+}
+
+async function waitForQueue(
+  fetchImpl: typeof fetch,
+  queueUrl: string,
+  auth: string,
+  started: number,
+  timeoutMs: number,
+  pollMs: number,
+): Promise<string | undefined> {
+  while (Date.now() - started < timeoutMs) {
+    const response = await request(fetchImpl, `${queueUrl}api/json`, { headers: { Authorization: auth } }, queueUrl);
+    if (response.status === 401 || response.status === 403) throw new Error(`${queueUrl} 未授权`);
+    if (response.ok) {
+      const body = (await response.json()) as { cancelled?: boolean; executable?: { url?: string } };
+      if (body.cancelled) throw new Error("构建在队列里被取消");
+      if (body.executable?.url) {
+        return body.executable.url.endsWith("/") ? body.executable.url : `${body.executable.url}/`;
+      }
+    }
+    await sleep(pollMs);
+  }
+  return undefined;
+}
+
+async function waitForBuild(
+  fetchImpl: typeof fetch,
+  buildUrl: string,
+  auth: string,
+  started: number,
+  timeoutMs: number,
+  pollMs: number,
+): Promise<JenkinsBuild | undefined> {
+  while (Date.now() - started < timeoutMs) {
+    const response = await request(fetchImpl, `${buildUrl}api/json`, { headers: { Authorization: auth } }, buildUrl);
+    if (response.status === 401 || response.status === 403) throw new Error(`${buildUrl} 未授权`);
+    if (response.ok) {
+      const body = (await response.json()) as JenkinsBuild;
+      if (!body.building) return body;
+    }
+    await sleep(pollMs);
+  }
+  return undefined;
+}
+
+type JenkinsBuild = {
+  building?: boolean;
+  result?: string | null;
+  actions?: Array<{ lastBuiltRevision?: { SHA1?: string } }>;
+  changeSets?: Array<{ items?: Array<{ commitId?: string; msg?: string; comment?: string }> }>;
+  changeSet?: { items?: Array<{ commitId?: string; msg?: string; comment?: string }> };
+};
+
+function readRevision(build: JenkinsBuild): { sha?: string; message?: string } {
+  const sha = build.actions?.map((item) => item.lastBuiltRevision?.SHA1).find(Boolean);
+  const items = [
+    ...(build.changeSets ?? []).flatMap((set) => set.items ?? []),
+    ...(build.changeSet?.items ?? []),
+  ];
+  const matched = sha ? items.find((item) => item.commitId === sha) : undefined;
+  const latest = matched ?? items.at(-1);
+  return {
+    sha: sha ?? latest?.commitId,
+    message: latest?.msg ?? latest?.comment,
+  };
+}
+
+function jobPath(job: string): string {
+  return job
+    .split("/")
+    .filter(Boolean)
+    .map((part) => `/job/${encodeURIComponent(part)}`)
+    .join("");
+}
+
+function basicAuth(user: string, token: string): string {
+  return `Basic ${Buffer.from(`${user}:${token}`).toString("base64")}`;
+}
+
+async function request(
+  fetchImpl: typeof fetch,
+  url: string,
+  init: RequestInit,
+  label: string,
+): Promise<Response> {
+  try {
+    return await fetchImpl(url, init);
+  } catch {
+    throw new Error(`${label} 连不上`);
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}

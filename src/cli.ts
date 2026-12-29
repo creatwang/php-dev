@@ -16,6 +16,7 @@ import { queue } from "./commands/queue.js";
 import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
 import { uninstall } from "./commands/uninstall.js";
+import { deploy } from "./commands/deploy.js";
 
 const packageJson = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8"),
@@ -61,6 +62,11 @@ program
   .argument("[mode]", "传给 artisan 的子命令，例如 work、listen，也可以是其他 queue 子命令")
   .argument("[connection]", "队列驱动，例如 redis、database，按项目实际配置填写")
   .action((mode?: string, connection?: string) => queue(mode, connection));
+program
+  .command("deploy")
+  .description("按当前目录的 pdev-deploy.yml 触发 Jenkins 任务。可写组名：pdev deploy 测试服")
+  .argument("[group]", "组名。省略时列出组来选")
+  .action((group?: string) => deploy(group));
 program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
 program
