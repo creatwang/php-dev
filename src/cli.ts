@@ -14,6 +14,7 @@ import { cancelled } from "./commands/prompt.js";
 import { queue } from "./commands/queue.js";
 import { start } from "./commands/start.js";
 import { stop } from "./commands/stop.js";
+import { uninstall } from "./commands/uninstall.js";
 
 const packageJson = JSON.parse(
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../package.json"), "utf8"),
@@ -58,6 +59,10 @@ program
   .action((mode?: string, connection?: string) => queue(mode, connection));
 program.command("log").description("输出 Nginx 错误日志").action(log);
 program.command("stop").description("停止 Nginx 和 php-cgi").action(stop);
+program
+  .command("uninstall")
+  .description("停止进程，并删除配置和工具下载的 Nginx")
+  .action(uninstall);
 program
   .command("add")
   .description("添加项目。用法：pdev add -project")

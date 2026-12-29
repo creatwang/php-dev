@@ -38,6 +38,23 @@ export function configPath(): string {
   return path.join(appHome(), "config.json");
 }
 
+export function isManagedNginxDir(
+  nginxDir: string,
+  homes: string[] = [appHome(), legacyAppHome()],
+): boolean {
+  return homes.some((home) => isPathInside(nginxDir, home));
+}
+
+function isPathInside(target: string, parent: string): boolean {
+  const child = pathKey(target);
+  const root = pathKey(parent);
+  return child === root || child.startsWith(`${root}/`);
+}
+
+function pathKey(filePath: string): string {
+  return path.resolve(filePath).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+}
+
 export function fastcgiPortOf(config?: Pick<AppConfig, "fastcgiPort"> | null): number {
   return config?.fastcgiPort ?? defaultFastcgiPort;
 }

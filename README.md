@@ -99,6 +99,14 @@ pdev stop
 
 `stop` 用于窗口已经关掉、进程还在的时候。它先让这份 Nginx 正常退出，再结束对应的 `php-cgi.exe`。80 或当前 FastCGI 端口若被别的程序占用，只提示进程名，不强制结束。
 
+要连本地配置和工具下载的 Nginx 一起清掉时：
+
+```powershell
+pdev uninstall
+```
+
+它会先确认，再停止 Nginx 和 `php-cgi.exe`，然后删除 `%USERPROFILE%\.php-dev`。如果当前 Nginx 是你自己的目录，这份 Nginx 会留下，只撤掉 `php-dev.conf` 和 `nginx.conf` 里的 include。PHP、hosts 和项目目录不会删。全局命令还在，需要再执行 `npm uninstall -g php-dev`。
+
 ## 队列
 
 只支持 Laravel。队列名从项目代码里的 `onQueue(...)` 扫出来，并带上 `default`。字符串会直接收录；`JobEnum::PROCESS_CREATE_SUB`、`ImportTaskService::IMPORT_QUEUE` 这类类常量会先解析成实际队列名。

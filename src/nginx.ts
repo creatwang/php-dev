@@ -24,6 +24,32 @@ export function legacySiteConf(nginxDir: string): string {
   return path.join(nginxDir, "conf", legacySiteFileName);
 }
 
+export function removeSiteInclude(conf: string): string {
+  return conf
+    .replace(/^[ \t]*include[ \t]+php-dev\.conf[ \t]*;\r?\n?/gm, "")
+    .replace(/^[ \t]*include[ \t]+yn-php-dev\.conf[ \t]*;\r?\n?/gm, "");
+}
+
+export function restoreLocalhost(conf: string): string {
+  return conf.replace(welcomeServerPattern(), (match) =>
+    match.replace(/server_name[ \t]+nginx-welcome/, "server_name  localhost"),
+  );
+}
+
+export async function detachSite(nginxDir: string): Promise<void> {
+  const mainFile = nginxConf(nginxDir);
+  if (existsSync(mainFile)) {
+    const current = await readFile(mainFile, "utf8");
+    const next = restoreLocalhost(removeSiteInclude(current));
+    if (next !== current) await writeFile(mainFile, next, "utf8");
+  }
+
+  await rm(siteConf(nginxDir), { force: true });
+  await rm(legacySiteConf(nginxDir), { force: true });
+  await rm(`${siteConf(nginxDir)}.bak`, { force: true });
+  await rm(`${legacySiteConf(nginxDir)}.bak`, { force: true });
+}
+
 export async function migrateSiteFiles(nginxDir: string): Promise<void> {
   const nextSite = siteConf(nginxDir);
   const prevSite = legacySiteConf(nginxDir);
@@ -250,6 +276,10 @@ function serverNameHas(conf: string, host: string): boolean {
 
 function defaultServerPattern(): RegExp {
   return /^[ \t]*server[ \t]*\{[ \t]*\r?\n[ \t]*listen[ \t]+80[ \t]*;[ \t]*\r?\n[ \t]*server_name[ \t]+localhost[ \t]*;/m;
+}
+
+function welcomeServerPattern(): RegExp {
+  return /^[ \t]*server[ \t]*\{[ \t]*\r?\n[ \t]*listen[ \t]+80[ \t]*;[ \t]*\r?\n[ \t]*server_name[ \t]+nginx-welcome[ \t]*;/m;
 }
 
 function normalizeNewlines(content: string): string {

@@ -1,6 +1,6 @@
 {
   "name": "php-dev",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "在 Windows 上用 Nginx 和 php-cgi 切换本地 PHP 项目",
   "type": "module",
   "bin": {
@@ -13,7 +13,8 @@
   ],
   "scripts": {
     "build": "tsc",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "test": "tsc && node --test test/uninstall.test.ts"
   },
   "engines": {
     "node": ">=20"

@@ -21,6 +21,7 @@ pnpm add -g php-dev
 | `php-dev create` | 第一次配置，并写入 Nginx |
 | `php-dev dev` | 用上下箭头选一个项目并启动 |
 | `php-dev stop` | 停掉本工具启动的 Nginx 和 `php-cgi.exe` |
+| `php-dev uninstall` | 停止进程，删除配置和工具下载的 Nginx |
 
 ## 用户是谁
 
