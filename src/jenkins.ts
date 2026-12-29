@@ -6,6 +6,14 @@ export type JenkinsJobInput = {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   pollMs?: number;
+  session?: JenkinsSession;
+};
+
+export type JenkinsSession = {
+  base: string;
+  auth: string;
+  crumb?: Crumb;
+  fetchImpl: typeof fetch;
 };
 
 export type JenkinsJobResult = {
@@ -18,22 +26,35 @@ export type JenkinsJobResult = {
 type Crumb = { field: string; value: string };
 
 const defaultTimeoutMs = 30 * 60 * 1000;
-const defaultPollMs = 2000;
+const defaultPollMs = 1000;
+const queueTree = "cancelled,executable[url]";
+const buildTree =
+  "building,result,actions[lastBuiltRevision[SHA1]],changeSets[items[commitId,msg,comment]],changeSet[items[commitId,msg,comment]]";
 
-export async function runJenkinsJob(input: JenkinsJobInput): Promise<JenkinsJobResult> {
+export async function openJenkinsSession(input: {
+  url: string;
+  user: string;
+  token: string;
+  fetchImpl?: typeof fetch;
+}): Promise<JenkinsSession> {
   const fetchImpl = input.fetchImpl ?? fetch;
-  const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
-  const pollMs = input.pollMs ?? defaultPollMs;
   const base = input.url.replace(/\/+$/, "");
   const auth = basicAuth(input.user, input.token);
+  const crumb = await readCrumb(fetchImpl, base, auth);
+  return { base, auth, crumb, fetchImpl };
+}
+
+export async function runJenkinsJob(input: JenkinsJobInput): Promise<JenkinsJobResult> {
+  const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
+  const pollMs = input.pollMs ?? defaultPollMs;
   const started = Date.now();
 
   try {
-    const crumb = await readCrumb(fetchImpl, base, auth);
-    const queueUrl = await triggerBuild(fetchImpl, base, input.job, auth, crumb);
-    const buildUrl = await waitForQueue(fetchImpl, queueUrl, auth, started, timeoutMs, pollMs);
+    const session = input.session ?? (await openJenkinsSession(input));
+    const queueUrl = await triggerBuild(session, input.job);
+    const buildUrl = await waitForQueue(session, queueUrl, started, timeoutMs, pollMs);
     if (!buildUrl) return { status: "超时", error: `${input.job} 等待构建超时` };
-    const build = await waitForBuild(fetchImpl, buildUrl, auth, started, timeoutMs, pollMs);
+    const build = await waitForBuild(session, buildUrl, started, timeoutMs, pollMs);
     if (!build) return { status: "超时", error: `${input.job} 等待构建超时` };
 
     const revision = readRevision(build);
@@ -55,7 +76,7 @@ async function readCrumb(fetchImpl: typeof fetch, base: string, auth: string): P
   const response = await request(fetchImpl, `${base}/crumbIssuer/api/json`, { headers: { Authorization: auth } }, base);
   if (response.status === 404) return undefined;
   if (response.status === 401 || response.status === 403) {
-    throw new Error(`${base} 未授权`);
+    throw new Error(unauthorizedMessage(base));
   }
   if (!response.ok) return undefined;
   const body = (await response.json()) as { crumbRequestField?: string; crumb?: string };
@@ -63,43 +84,41 @@ async function readCrumb(fetchImpl: typeof fetch, base: string, auth: string): P
   return { field: body.crumbRequestField, value: body.crumb };
 }
 
-async function triggerBuild(
-  fetchImpl: typeof fetch,
-  base: string,
-  job: string,
-  auth: string,
-  crumb?: Crumb,
-): Promise<string> {
-  const headers: Record<string, string> = { Authorization: auth };
-  if (crumb) headers[crumb.field] = crumb.value;
+async function triggerBuild(session: JenkinsSession, job: string): Promise<string> {
+  const headers: Record<string, string> = { Authorization: session.auth };
+  if (session.crumb) headers[session.crumb.field] = session.crumb.value;
   const response = await request(
-    fetchImpl,
-    `${base}${jobPath(job)}/build`,
+    session.fetchImpl,
+    `${session.base}${jobPath(job)}/build`,
     { method: "POST", headers },
-    base,
+    session.base,
   );
-  if (response.status === 401 || response.status === 403) throw new Error(`${base} 未授权`);
-  if (response.status === 404) throw new Error(`${base} 没有任务 ${job}`);
+  if (response.status === 401 || response.status === 403) throw new Error(unauthorizedMessage(session.base));
+  if (response.status === 404) throw new Error(`${session.base} 没有任务 ${job}`);
   if (response.status !== 201 && response.status !== 200) {
-    throw new Error(`${base} 触发 ${job} 失败`);
+    throw new Error(`${session.base} 触发 ${job} 失败`);
   }
   const location = response.headers.get("location");
-  if (!location) throw new Error(`${base} 触发 ${job} 后没有返回队列地址`);
-  const absolute = new URL(location, `${base}/`).toString();
+  if (!location) throw new Error(`${session.base} 触发 ${job} 后没有返回队列地址`);
+  const absolute = new URL(location, `${session.base}/`).toString();
   return absolute.endsWith("/") ? absolute : `${absolute}/`;
 }
 
 async function waitForQueue(
-  fetchImpl: typeof fetch,
+  session: JenkinsSession,
   queueUrl: string,
-  auth: string,
   started: number,
   timeoutMs: number,
   pollMs: number,
 ): Promise<string | undefined> {
   while (Date.now() - started < timeoutMs) {
-    const response = await request(fetchImpl, `${queueUrl}api/json`, { headers: { Authorization: auth } }, queueUrl);
-    if (response.status === 401 || response.status === 403) throw new Error(`${queueUrl} 未授权`);
+    const response = await request(
+      session.fetchImpl,
+      `${queueUrl}api/json?tree=${encodeURIComponent(queueTree)}`,
+      { headers: { Authorization: session.auth } },
+      queueUrl,
+    );
+    if (response.status === 401 || response.status === 403) throw new Error(unauthorizedMessage(session.base));
     if (response.ok) {
       const body = (await response.json()) as { cancelled?: boolean; executable?: { url?: string } };
       if (body.cancelled) throw new Error("构建在队列里被取消");
@@ -113,16 +132,20 @@ async function waitForQueue(
 }
 
 async function waitForBuild(
-  fetchImpl: typeof fetch,
+  session: JenkinsSession,
   buildUrl: string,
-  auth: string,
   started: number,
   timeoutMs: number,
   pollMs: number,
 ): Promise<JenkinsBuild | undefined> {
   while (Date.now() - started < timeoutMs) {
-    const response = await request(fetchImpl, `${buildUrl}api/json`, { headers: { Authorization: auth } }, buildUrl);
-    if (response.status === 401 || response.status === 403) throw new Error(`${buildUrl} 未授权`);
+    const response = await request(
+      session.fetchImpl,
+      `${buildUrl}api/json?tree=${encodeURIComponent(buildTree)}`,
+      { headers: { Authorization: session.auth } },
+      buildUrl,
+    );
+    if (response.status === 401 || response.status === 403) throw new Error(unauthorizedMessage(session.base));
     if (response.ok) {
       const body = (await response.json()) as JenkinsBuild;
       if (!body.building) return body;
@@ -160,6 +183,10 @@ function jobPath(job: string): string {
     .filter(Boolean)
     .map((part) => `/job/${encodeURIComponent(part)}`)
     .join("");
+}
+
+function unauthorizedMessage(base: string): string {
+  return `${base} 用户名或 Token 不对，Token 可能已过期或被撤销。请到 Jenkins 用户页重新生成，并更新当前目录的 pdev-deploy.yml`;
 }
 
 function basicAuth(user: string, token: string): string {

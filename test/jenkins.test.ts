@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { runJenkinsJob } from "../dist/jenkins.js";
+import { openJenkinsSession, runJenkinsJob } from "../dist/jenkins.js";
 
 function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -15,19 +15,19 @@ describe("runJenkinsJob", () => {
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
       calls.push(`${init?.method ?? "GET"} ${url}`);
-      if (url.endsWith("/crumbIssuer/api/json")) {
+      if (url.includes("/crumbIssuer/api/json")) {
         return jsonResponse({ crumbRequestField: "Jenkins-Crumb", crumb: "abc" });
       }
-      if (url.endsWith("/job/pdms-back/build") && init?.method === "POST") {
+      if (url.includes("/job/pdms-back/build") && init?.method === "POST") {
         return new Response(null, {
           status: 201,
           headers: { location: "http://10.0.0.1:8080/queue/item/9/" },
         });
       }
-      if (url.endsWith("/queue/item/9/api/json")) {
+      if (url.includes("/queue/item/9/api/json")) {
         return jsonResponse({ executable: { number: 12, url: "http://10.0.0.1:8080/job/pdms-back/12/" } });
       }
-      if (url.endsWith("/job/pdms-back/12/api/json")) {
+      if (url.includes("/job/pdms-back/12/api/json")) {
         return jsonResponse({
           building: false,
           result: "SUCCESS",
@@ -57,7 +57,7 @@ describe("runJenkinsJob", () => {
   test("reports unauthorized credentials", async () => {
     const fetchImpl: typeof fetch = async (input) => {
       const url = String(input);
-      if (url.endsWith("/crumbIssuer/api/json")) return new Response("no", { status: 401 });
+      if (url.includes("/crumbIssuer/api/json")) return new Response("no", { status: 401 });
       return new Response("no", { status: 401 });
     };
 
@@ -72,14 +72,15 @@ describe("runJenkinsJob", () => {
     });
 
     assert.equal(result.status, "失败");
-    assert.match(result.error ?? "", /未授权/);
+    assert.match(result.error ?? "", /Token 可能已过期或被撤销/);
+    assert.match(result.error ?? "", /pdev-deploy.yml/);
   });
 
   test("reports a missing job", async () => {
     const fetchImpl: typeof fetch = async (input, init) => {
       const url = String(input);
-      if (url.endsWith("/crumbIssuer/api/json")) return new Response("missing", { status: 404 });
-      if (url.endsWith("/job/missing/build") && init?.method === "POST") {
+      if (url.includes("/crumbIssuer/api/json")) return new Response("missing", { status: 404 });
+      if (url.includes("/job/missing/build") && init?.method === "POST") {
         return new Response("missing", { status: 404 });
       }
       return new Response("missing", { status: 404 });
@@ -97,5 +98,48 @@ describe("runJenkinsJob", () => {
 
     assert.equal(result.status, "失败");
     assert.match(result.error ?? "", /missing/);
+  });
+
+  test("reuses one crumb for two jobs on the same Jenkins", async () => {
+    let crumbCalls = 0;
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("/crumbIssuer/api/json")) {
+        crumbCalls += 1;
+        return jsonResponse({ crumbRequestField: "Jenkins-Crumb", crumb: "abc" });
+      }
+      if (url.includes("/build") && init?.method === "POST") {
+        const job = url.includes("pdms-front") ? "pdms-front" : "pdms-back";
+        return new Response(null, {
+          status: 201,
+          headers: { location: `http://10.0.0.1:8080/queue/item/${job}/` },
+        });
+      }
+      if (url.includes("/queue/item/")) {
+        const job = url.includes("pdms-front") ? "pdms-front" : "pdms-back";
+        return jsonResponse({ executable: { url: `http://10.0.0.1:8080/job/${job}/1/` } });
+      }
+      if (url.includes("/api/json")) {
+        return jsonResponse({
+          building: false,
+          result: "SUCCESS",
+          actions: [{ lastBuiltRevision: { SHA1: "a1b2c3d4e5f6" } }],
+          changeSets: [{ items: [{ commitId: "a1b2c3d4e5f6", msg: "修复登录超时" }] }],
+        });
+      }
+      return new Response("missing", { status: 404 });
+    };
+
+    const session = await openJenkinsSession({
+      url: "http://10.0.0.1:8080",
+      user: "admin",
+      token: "token-a",
+      fetchImpl,
+    });
+    await Promise.all([
+      runJenkinsJob({ url: "http://10.0.0.1:8080", user: "admin", token: "token-a", job: "pdms-back", fetchImpl, session, pollMs: 1, timeoutMs: 1000 }),
+      runJenkinsJob({ url: "http://10.0.0.1:8080", user: "admin", token: "token-a", job: "pdms-front", fetchImpl, session, pollMs: 1, timeoutMs: 1000 }),
+    ]);
+    assert.equal(crumbCalls, 1);
   });
 });

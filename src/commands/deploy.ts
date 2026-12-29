@@ -1,7 +1,7 @@
 import { select } from "@inquirer/prompts";
 import { loadDeployFile, resolveDeployGroup, type DeployServer } from "../deploy-config.js";
 import { formatCommitLabel, formatDeployLine, hostOf } from "../deploy-format.js";
-import { runJenkinsJob } from "../jenkins.js";
+import { openJenkinsSession, runJenkinsJob, type JenkinsSession } from "../jenkins.js";
 import { assertWindows } from "../windows.js";
 
 export async function deploy(groupName?: string): Promise<void> {
@@ -22,21 +22,45 @@ export async function deploy(groupName?: string): Promise<void> {
     throw new Error(`组 ${name} 里没有 Jenkins 配置`);
   }
 
-  const lines = await Promise.all(servers.flatMap((server) => server.jobs.map((job) => runOne(name, server, job))));
-  for (const line of lines) console.log(line.text);
+  const jobs = servers.flatMap((server) => server.jobs.map((job) => ({ server, job })));
+  console.log(`正在启动 ${name}，共 ${jobs.length} 个任务`);
+
+  const sessions = new Map<string, Promise<JenkinsSession>>();
+  const lines = await Promise.all(
+    jobs.map(async ({ server, job }) => {
+      const line = await runOne(name, server, job, sessions);
+      console.log(line.text);
+      return line;
+    }),
+  );
 
   const failed = lines.filter((line) => line.status !== "成功").length;
   console.log(`完成：成功 ${lines.length - failed}，失败 ${failed}`);
   if (failed > 0) process.exitCode = 1;
 }
 
-async function runOne(group: string, server: DeployServer, job: string) {
-  const result = await runJenkinsJob({
-    url: server.url,
-    user: server.user,
-    token: server.token,
-    job,
-  });
+async function runOne(
+  group: string,
+  server: DeployServer,
+  job: string,
+  sessions: Map<string, Promise<JenkinsSession>>,
+) {
+  let result;
+  try {
+    const session = await sessionFor(server, sessions);
+    result = await runJenkinsJob({
+      url: server.url,
+      user: server.user,
+      token: server.token,
+      job,
+      session,
+    });
+  } catch (error) {
+    result = {
+      status: "失败" as const,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
   const commit = formatCommitLabel(result.sha, result.message);
   const text = formatDeployLine({
     group,
@@ -49,4 +73,17 @@ async function runOne(group: string, server: DeployServer, job: string) {
     return { status: result.status, text: `${text}  ${result.error}` };
   }
   return { status: result.status, text };
+}
+
+function sessionFor(server: DeployServer, sessions: Map<string, Promise<JenkinsSession>>) {
+  const key = `${server.url}\n${server.user}\n${server.token}`;
+  const current = sessions.get(key);
+  if (current) return current;
+  const pending = openJenkinsSession({
+    url: server.url,
+    user: server.user,
+    token: server.token,
+  });
+  sessions.set(key, pending);
+  return pending;
 }

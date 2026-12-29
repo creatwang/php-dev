@@ -15,12 +15,9 @@ describe("formatCommitLabel", () => {
     assert.equal(formatCommitLabel(), "无");
   });
 
-  test("truncates to 40 characters", () => {
-    const label = formatCommitLabel(
-      "a1b2c3d4e5",
-      "这是一段比较长的提交备注会被截断并且还要再长一点继续加长确保超过四十个字符",
-    );
-    assert.equal(label.length, 40);
+  test("truncates to 80 characters", () => {
+    const label = formatCommitLabel("a1b2c3d4e5", "备注".repeat(50));
+    assert.equal(label.length, 80);
     assert.equal(label.endsWith("..."), true);
     assert.equal(label.startsWith("a1b2c3d:"), true);
   });

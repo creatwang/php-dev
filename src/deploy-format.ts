@@ -6,7 +6,7 @@ export type DeployLine = {
   commit: string;
 };
 
-const commitLabelLimit = 40;
+const commitLabelLimit = 80;
 
 export function formatCommitLabel(sha?: string, message?: string): string {
   if (!sha) return "无";
