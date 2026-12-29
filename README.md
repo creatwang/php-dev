@@ -36,7 +36,7 @@ php-dev -v
 pdev init
 ```
 
-文件放在 `%USERPROFILE%\.yn-php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
+文件放在 `%USERPROFILE%\.php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
 
 已经初始化过、想改项目、域名、PHP 路径或 Nginx 版本时：
 
@@ -65,8 +65,8 @@ pdev create
 
 问完后会先打印核对结果，确认后才写入 Nginx：
 
-- 站点文件：`<Nginx目录>\conf\yn-php-dev.conf`
-- 主配置里追加 `include yn-php-dev.conf;`
+- 站点文件：`<Nginx目录>\conf\php-dev.conf`
+- 主配置里追加 `include php-dev.conf;`
 - 项目监听 `80 default_server`，并认 `localhost`。IP、`127.0.0.1`、`localhost` 和虚拟域名都进项目。欢迎页仍听 80，只是不再占用 `localhost` 这个名字
 
 工具不修改 hosts。使用域名时，需要自己用管理员身份加上：
@@ -75,7 +75,7 @@ pdev create
 127.0.0.1 ya.test
 ```
 
-配置保存在 `%USERPROFILE%\.yn-php-dev\config.json`。再次执行 `create` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
+配置保存在 `%USERPROFILE%\.php-dev\config.json`。再次执行 `create` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
 
 ```powershell
 pdev add -project

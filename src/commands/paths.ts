@@ -1,12 +1,12 @@
-import os from "node:os";
 import path from "node:path";
-import { configPath, loadConfig } from "../config.js";
+import { appHome, configPath, loadConfig } from "../config.js";
 import { bad, field, hint } from "../style.js";
 import { assertWindows } from "../windows.js";
 
 export async function printDevPaths(): Promise<void> {
   assertWindows();
-  const home = path.join(os.homedir(), ".yn-php-dev");
+  await loadConfig().catch(() => null);
+  const home = appHome();
   console.log(field("pdev 目录", home));
   console.log(field("配置文件", configPath()));
   console.log(field("Nginx 下载目录", path.join(home, "nginx")));

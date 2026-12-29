@@ -47,7 +47,7 @@ TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` �
 
 ## 配置
 
-路径：`%USERPROFILE%\.yn-php-dev\config.json`。
+路径：`%USERPROFILE%\.php-dev\config.json`。
 
 ```json
 {
@@ -69,10 +69,10 @@ TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` �
 
 ## Nginx 与 PHP
 
-站点文件固定为 `<nginxDir>\conf\yn-php-dev.conf`。主配置 `<nginxDir>\conf\nginx.conf` 只追加一行：
+站点文件固定为 `<nginxDir>\conf\php-dev.conf`。主配置 `<nginxDir>\conf\nginx.conf` 只追加一行：
 
 ```nginx
-include yn-php-dev.conf;
+include php-dev.conf;
 ```
 
 追加时匹配 `http { ... }` 里是否已有这一行，避免重复 include。改文件前把原文件复制为同目录下的 `.bak`，当次 `nginx -t` 失败时用备份写回。

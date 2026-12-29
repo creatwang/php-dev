@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -25,8 +26,16 @@ export const configSchema = z.object({
 export type Project = z.infer<typeof projectSchema>;
 export type AppConfig = z.infer<typeof configSchema>;
 
+export function appHome(): string {
+  return path.join(os.homedir(), ".php-dev");
+}
+
+export function legacyAppHome(): string {
+  return path.join(os.homedir(), ".yn-php-dev");
+}
+
 export function configPath(): string {
-  return path.join(os.homedir(), ".yn-php-dev", "config.json");
+  return path.join(appHome(), "config.json");
 }
 
 export function fastcgiPortOf(config?: Pick<AppConfig, "fastcgiPort"> | null): number {
@@ -51,7 +60,33 @@ export function parseFastcgiPort(raw: string): number {
   return port;
 }
 
+export async function migrateLegacyHome(): Promise<void> {
+  const nextHome = appHome();
+  const prevHome = legacyAppHome();
+  if (!existsSync(nextHome) && existsSync(prevHome)) {
+    await rename(prevHome, nextHome);
+  }
+
+  const file = configPath();
+  if (!existsSync(file)) return;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(await readFile(file, "utf8"));
+  } catch {
+    return;
+  }
+  if (!data || typeof data !== "object" || !("nginxDir" in data) || typeof data.nginxDir !== "string") {
+    return;
+  }
+
+  const rewritten = rewriteLegacyHome(data.nginxDir, prevHome, nextHome);
+  if (rewritten === data.nginxDir) return;
+  await writeFile(file, `${JSON.stringify({ ...data, nginxDir: rewritten }, null, 2)}\n`, "utf8");
+}
+
 export async function loadConfig(): Promise<AppConfig | null> {
+  await migrateLegacyHome();
   const file = configPath();
   let raw: string;
   try {
@@ -72,6 +107,10 @@ export async function loadConfig(): Promise<AppConfig | null> {
   if (!parsed.success) {
     throw new Error(`配置文件缺少必要字段：${file}\n请重新执行 pdev create`);
   }
+  const { migrateSiteFiles } = await import("./nginx.js");
+  if (existsSync(parsed.data.nginxDir)) {
+    await migrateSiteFiles(parsed.data.nginxDir);
+  }
   return parsed.data;
 }
 
@@ -89,6 +128,15 @@ export async function saveConfig(config: AppConfig): Promise<void> {
 
 export function configExistsMessage(): string {
   return `已有配置 ${configPath()}，继续会覆盖它。`;
+}
+
+function rewriteLegacyHome(value: string, prevHome: string, nextHome: string): string {
+  const current = path.resolve(value);
+  const previous = path.resolve(prevHome);
+  if (current.toLowerCase() === previous.toLowerCase()) return nextHome;
+  const prefix = previous.endsWith(path.sep) ? previous : `${previous}${path.sep}`;
+  if (!current.toLowerCase().startsWith(prefix.toLowerCase())) return value;
+  return path.join(nextHome, path.relative(previous, current));
 }
 
 function isNotFound(error: unknown): boolean {

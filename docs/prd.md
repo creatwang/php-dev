@@ -95,7 +95,7 @@ PATH 里找不到 `php-cgi.exe` 时，验证前再追问一次完整路径。这
 
 确认后，按现在这套站点规则写一份配置，并让主配置引用它。
 
-生成的站点文件是 Nginx 目录下的 `conf\yn-php-dev.conf`：
+生成的站点文件是 Nginx 目录下的 `conf\php-dev.conf`：
 
 ```nginx
 server {
@@ -129,7 +129,7 @@ server {
 - 没选域名时，`listen 80 default_server;`，`server_name _;`。这样 `http://127.0.0.1` 进这个站点。
 - PHP 请求转到 `127.0.0.1:9000`，由 `php-cgi.exe -b 127.0.0.1:9000` 执行。
 - 路径写成正斜杠。
-- `conf\nginx.conf` 的 `http` 块里如果还没有 `include yn-php-dev.conf;`，就加上。
+- `conf\nginx.conf` 的 `http` 块里如果还没有 `include php-dev.conf;`，就加上。
 - 写入前执行 `nginx.exe -t`。语法失败则不替换正在使用的配置，并把 Nginx 的报错原文打出来。
 
 没选域名时，Nginx 自带的 `server_name localhost` 也监听了 80。验证阶段要说明：IP 访问会和这份默认站点抢 80。同步时把默认站点的 `listen 80` 改成其他端口（`8088`），原来的欢迎页仍可用，只是不再占 80。改之前在核对表里写明这件事。
@@ -146,7 +146,7 @@ php-dev dev
 
 选定之后：
 
-1. 把 `yn-php-dev.conf` 的 `root` 改成该项目的 `public` 目录。
+1. 把 `php-dev.conf` 的 `root` 改成该项目的 `public` 目录。
 2. 若 `php-cgi.exe` 还没在 `127.0.0.1:9000` 监听，则启动它：`php-cgi.exe -b 127.0.0.1:9000`，并设置 `PHP_FCGI_MAX_REQUESTS=10000`。
 3. 执行 `nginx.exe -t`。通过后，Nginx 没运行就启动，已运行就 `nginx.exe -s reload`。
 4. 打印项目备注、访问地址、实际 `root`。
@@ -181,7 +181,7 @@ php-dev stop
 全局命令和当前打开的项目目录无关。配置写在：
 
 ```text
-%USERPROFILE%\.yn-php-dev\config.json
+%USERPROFILE%\.php-dev\config.json
 ```
 
 其中保存 Nginx 目录、`php-cgi.exe` 路径、域名或「使用 IP」、项目备注和 `public` 路径。`create` 再执行一次会覆盖这份配置，并在覆盖前说明将替换旧配置。

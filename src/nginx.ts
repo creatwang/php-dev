@@ -1,10 +1,12 @@
-import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { copyFile, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fastcgiPortOf, type AppConfig } from "./config.js";
 import { run } from "./shell.js";
 import { toNginxPath } from "./text.js";
 
-const siteFileName = "yn-php-dev.conf";
+const siteFileName = "php-dev.conf";
+const legacySiteFileName = "yn-php-dev.conf";
 
 export function nginxExe(nginxDir: string): string {
   return path.join(nginxDir, "nginx.exe");
@@ -16,6 +18,24 @@ export function nginxConf(nginxDir: string): string {
 
 export function siteConf(nginxDir: string): string {
   return path.join(nginxDir, "conf", siteFileName);
+}
+
+export function legacySiteConf(nginxDir: string): string {
+  return path.join(nginxDir, "conf", legacySiteFileName);
+}
+
+export async function migrateSiteFiles(nginxDir: string): Promise<void> {
+  const nextSite = siteConf(nginxDir);
+  const prevSite = legacySiteConf(nginxDir);
+  if (!existsSync(nextSite) && existsSync(prevSite)) {
+    await rename(prevSite, nextSite);
+  }
+
+  const mainFile = nginxConf(nginxDir);
+  if (!existsSync(mainFile)) return;
+  const current = await readFile(mainFile, "utf8");
+  const next = replaceLegacyInclude(current);
+  if (next !== current) await writeFile(mainFile, next, "utf8");
 }
 
 export function renderSite(host: string, publicDir: string, fastcgiPort: number): string {
@@ -54,7 +74,7 @@ export function replaceRoot(conf: string, publicDir: string): string {
   const root = toNginxPath(publicDir);
   const pattern = /^([ \t]*root[ \t]+).+;/m;
   if (!pattern.test(conf)) {
-    throw new Error("yn-php-dev.conf 里没有找到 root 配置");
+    throw new Error("php-dev.conf 里没有找到 root 配置");
   }
   return conf.replace(pattern, `$1${root.replaceAll("$", "$$")};`);
 }
@@ -62,7 +82,7 @@ export function replaceRoot(conf: string, publicDir: string): string {
 export function replaceFastcgiPass(conf: string, port: number): string {
   const pattern = /^([ \t]*fastcgi_pass[ \t]+).+;/m;
   if (!pattern.test(conf)) {
-    throw new Error("yn-php-dev.conf 里没有找到 fastcgi_pass 配置");
+    throw new Error("php-dev.conf 里没有找到 fastcgi_pass 配置");
   }
   return conf.replace(pattern, `$1127.0.0.1:${port};`);
 }
@@ -104,7 +124,7 @@ export async function conflictingServerFiles(
 
   const hits: string[] = [];
   for (const name of names) {
-    if (!name.endsWith(".conf") || name === siteFileName) continue;
+    if (!name.endsWith(".conf") || name === siteFileName || name === legacySiteFileName) continue;
     const file = path.join(dir, name);
     const text = await readFile(file, "utf8");
     if (serverNameHas(text, host)) hits.push(name);
@@ -113,6 +133,7 @@ export async function conflictingServerFiles(
 }
 
 export async function syncNginx(config: AppConfig): Promise<void> {
+  await migrateSiteFiles(config.nginxDir);
   const mainFile = nginxConf(config.nginxDir);
   const siteFile = siteConf(config.nginxDir);
   const mainBackup = `${mainFile}.bak`;
@@ -148,12 +169,13 @@ export async function syncNginx(config: AppConfig): Promise<void> {
 }
 
 export async function updateSiteHost(nginxDir: string, host: string): Promise<void> {
+  await migrateSiteFiles(nginxDir);
   const siteFile = siteConf(nginxDir);
   const mainFile = nginxConf(nginxDir);
   const originalSite = await readFile(siteFile, "utf8");
   const originalMain = await readFile(mainFile, "utf8");
   if (!/^[ \t]*listen[ \t]+/m.test(originalSite) || !/^[ \t]*server_name[ \t]+/m.test(originalSite)) {
-    throw new Error("yn-php-dev.conf 里没有找到域名配置");
+    throw new Error("php-dev.conf 里没有找到域名配置");
   }
 
   const listenLine = "    listen       80 default_server;";
@@ -181,33 +203,40 @@ export async function updateSiteRoot(
   nginxDir: string,
   publicDir: string,
 ): Promise<void> {
+  await migrateSiteFiles(nginxDir);
   const file = siteConf(nginxDir);
   const current = await readFile(file, "utf8");
   await writeFile(file, replaceRoot(current, publicDir), "utf8");
 }
 
 export async function updateSiteFastcgi(nginxDir: string, port: number): Promise<void> {
+  await migrateSiteFiles(nginxDir);
   const file = siteConf(nginxDir);
   const current = await readFile(file, "utf8");
   await writeFile(file, replaceFastcgiPass(current, port), "utf8");
 }
 
 function ensureInclude(conf: string): string {
-  const lines = conf.split(/\r?\n/);
+  const rewritten = replaceLegacyInclude(conf);
+  const lines = rewritten.split(/\r?\n/);
   const already = lines.some((line) => {
     const trimmed = line.trim();
     return (
-      !trimmed.startsWith("#") && /include\s+yn-php-dev\.conf\s*;/.test(trimmed)
+      !trimmed.startsWith("#") && /include\s+php-dev\.conf\s*;/.test(trimmed)
     );
   });
-  if (already) return conf;
+  if (already) return rewritten;
 
-  const newline = conf.includes("\r\n") ? "\r\n" : "\n";
-  const closeAt = conf.lastIndexOf("}");
+  const newline = rewritten.includes("\r\n") ? "\r\n" : "\n";
+  const closeAt = rewritten.lastIndexOf("}");
   if (closeAt < 0) {
     throw new Error("nginx.conf 里没有找到 http 配置块的结束括号");
   }
-  return `${conf.slice(0, closeAt)}    include yn-php-dev.conf;${newline}${conf.slice(closeAt)}`;
+  return `${rewritten.slice(0, closeAt)}    include php-dev.conf;${newline}${rewritten.slice(closeAt)}`;
+}
+
+function replaceLegacyInclude(conf: string): string {
+  return conf.replace(/include\s+yn-php-dev\.conf\s*;/g, "include php-dev.conf;");
 }
 
 function serverNameHas(conf: string, host: string): boolean {

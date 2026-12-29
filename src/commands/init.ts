@@ -11,7 +11,7 @@ import { configureAfterNginx } from "./create.js";
 import { run } from "../shell.js";
 import { assertWindows } from "../windows.js";
 
-const installRoot = () => path.join(os.homedir(), ".yn-php-dev", "nginx");
+const installRoot = () => path.join(os.homedir(), ".php-dev", "nginx");
 
 export async function init(): Promise<void> {
   assertWindows();
@@ -118,7 +118,7 @@ export async function downloadNginx(version: string): Promise<string> {
 }
 
 export function nginxHomeFor(version: string): string {
-  return path.join(os.homedir(), ".yn-php-dev", "nginx", `nginx-${version}`);
+  return path.join(os.homedir(), ".php-dev", "nginx", `nginx-${version}`);
 }
 
 async function downloadZip(version: string, zipPath: string): Promise<void> {
