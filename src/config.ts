@@ -118,12 +118,12 @@ export async function loadConfig(): Promise<AppConfig | null> {
   try {
     data = JSON.parse(raw);
   } catch {
-    throw new Error(`配置文件不是合法的 JSON：${file}\n请重新执行 pdev create`);
+    throw new Error(`配置文件不是合法的 JSON：${file}\n请重新执行 pdev init`);
   }
 
   const parsed = configSchema.safeParse(data);
   if (!parsed.success) {
-    throw new Error(`配置文件缺少必要字段：${file}\n请重新执行 pdev create`);
+    throw new Error(`配置文件缺少必要字段：${file}\n请重新执行 pdev init`);
   }
   const { migrateSiteFiles } = await import("./nginx.js");
   if (existsSync(parsed.data.nginxDir)) {
@@ -140,7 +140,13 @@ export async function saveConfig(config: AppConfig): Promise<void> {
   if (next.fastcgiPort === undefined && current?.fastcgiPort !== undefined) {
     next.fastcgiPort = current.fastcgiPort;
   }
-  if (!next.lastProject && current?.lastProject) next.lastProject = current.lastProject;
+  if (
+    !next.lastProject &&
+    current?.lastProject &&
+    next.projects.some((project) => project.name === current.lastProject)
+  ) {
+    next.lastProject = current.lastProject;
+  }
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
 }

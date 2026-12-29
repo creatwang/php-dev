@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { confirm, input, select } from "@inquirer/prompts";
 import pc from "picocolors";
-import { fastcgiPortOf, loadConfig } from "../config.js";
+import { configExistsMessage, fastcgiPortOf, loadConfig } from "../config.js";
+import { readLocalNginxDir } from "../nginx-dir.js";
 import { stopManaged, stopNginxUnder } from "../process.js";
 import { configureAfterNginx } from "./create.js";
 import { run } from "../shell.js";
@@ -15,6 +16,23 @@ const installRoot = () => path.join(os.homedir(), ".php-dev", "nginx");
 
 export async function init(): Promise<void> {
   assertWindows();
+  if (await hasExistingConfig()) console.log(pc.yellow(configExistsMessage()));
+
+  const source = await select({
+    message: "Nginx 从哪里来",
+    choices: [
+      { name: "下载一份 Nginx", value: "download" },
+      { name: "使用本机已有的 Nginx 目录", value: "local" },
+    ],
+  });
+
+  if (source === "local") {
+    const nginxDir = await askNginxDir();
+    console.log(`使用本机 Nginx：${nginxDir}`);
+    await configureAfterNginx(nginxDir, { retryCommand: "pdev init" });
+    return;
+  }
+
   await resetInstalledNginx();
   const versions = await listStableVersions();
   const version = await select({
@@ -27,6 +45,30 @@ export async function init(): Promise<void> {
   await configureAfterNginx(nginxDir, {
     nginxVersion: version,
     retryCommand: "pdev init",
+  });
+}
+
+async function hasExistingConfig(): Promise<boolean> {
+  try {
+    return (await loadConfig()) !== null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.log(pc.yellow(message));
+    return true;
+  }
+}
+
+async function askNginxDir(): Promise<string> {
+  return input({
+    message: "Nginx 目录（必填）",
+    validate: (value) => {
+      const result = readLocalNginxDir(value);
+      return result.kind === "invalid" ? result.message : true;
+    },
+  }).then((value) => {
+    const result = readLocalNginxDir(value);
+    if (result.kind === "invalid") throw new Error(result.message);
+    return result.nginxDir;
   });
 }
 

@@ -25,7 +25,7 @@ export async function start(portArg?: string, projectArg?: string): Promise<void
   const externalIpPromise = publicAddress();
   const config = await loadConfig();
   if (!config) {
-    throw new Error("还没有配置。请先执行 pdev create");
+    throw new Error("还没有配置。请先执行 pdev init");
   }
 
   const fastcgiPort = portArg === undefined
@@ -62,7 +62,7 @@ export async function start(portArg?: string, projectArg?: string): Promise<void
     spin.stop("启动失败");
     await printNginxErrorTail(config.nginxDir);
     if (isMissing(error)) {
-      throw new Error("还没有写入 Nginx 站点。请执行 pdev create，并确认写入。");
+      throw new Error("还没有写入 Nginx 站点。请执行 pdev init，并确认写入。");
     }
     throw error;
   } finally {

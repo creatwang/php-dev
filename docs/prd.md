@@ -18,7 +18,7 @@ pnpm add -g php-dev
 
 | 命令 | 作用 |
 | --- | --- |
-| `php-dev create` | 第一次配置，并写入 Nginx |
+| `php-dev init` | 准备 Nginx，完成第一次配置，并写入站点 |
 | `php-dev dev` | 用上下箭头选一个项目并启动 |
 | `php-dev stop` | 停掉本工具启动的 Nginx 和 `php-cgi.exe` |
 | `php-dev uninstall` | 停止进程，删除配置和工具下载的 Nginx |
@@ -29,13 +29,13 @@ pnpm add -g php-dev
 
 第一版只支持 Windows。
 
-## create
+## init
 
-`php-dev create` 按顺序询问。必填项空着不能进入下一步。
+`php-dev init` 按顺序询问。必填项空着不能进入下一步。已有配置时，先说明继续会覆盖。
 
-### 1. Nginx 目录（必填）
+### 1. Nginx 来源
 
-用户输入 Nginx 安装目录，里面要能找到 `nginx.exe` 和 `conf\nginx.conf`。例如：
+先选下载一份 Nginx，或使用本机已有目录。下载时选择稳定版，文件放到 `%USERPROFILE%\.php-dev\nginx\nginx-版本号`。使用本机目录时，用户输入 Nginx 安装目录，里面要能找到 `nginx.exe` 和 `conf\nginx.conf`。例如：
 
 ```text
 D:\env\nginx-1.30.9\nginx-1.30.9
@@ -79,7 +79,7 @@ PDMS    | D:\phpStormProject\pdms3_back\public
 
 | 检查项 | 通过 | 不通过时告诉用户 |
 | --- | --- | --- |
-| Nginx 目录 | 存在 `nginx.exe`、`conf\nginx.conf` | 路径错误，重新执行 create 或改配置文件里的 nginx 路径 |
+| Nginx 目录 | 存在 `nginx.exe`、`conf\nginx.conf` | 路径错误，重新执行 init 或改配置文件里的 nginx 路径 |
 | 每个项目目录 | 该目录下有 `index.php` | 指出是哪一条备注、当前路径，应改为包含 `index.php` 的 `public` 目录 |
 | 域名 | 未填域名，或 `hosts` 里已有 `127.0.0.1 域名` | 给出要写入的那一行。没有这一行时，浏览器找不到本机 |
 | PHP | 能在 PATH 里找到 `php-cgi.exe`，或之后询问得到的路径存在 | 写明要安装 PHP，或输入 `php-cgi.exe` 的完整路径 |
@@ -89,7 +89,7 @@ PATH 里找不到 `php-cgi.exe` 时，验证前再追问一次完整路径。这
 
 核对表打印后，询问「以上是否正确，现在写入 Nginx 配置？」
 
-- 否：配置保存在用户目录，不改 Nginx。用户改完路径或 hosts 后重新执行 create。
+- 否：配置保存在用户目录，不改 Nginx。用户改完路径或 hosts 后重新执行 init。
 - 是：进入同步。
 
 ## 同步 Nginx
@@ -141,7 +141,7 @@ server {
 php-dev dev
 ```
 
-还没成功执行过 create 时，提示先执行 create，然后退出。
+还没成功执行过 init 时，提示先执行 init，然后退出。
 
 用上下箭头选择备注名，旁边显示 `public` 路径。回车确认，Esc 取消。
 
@@ -152,7 +152,7 @@ php-dev dev
 3. 执行 `nginx.exe -t`。通过后，Nginx 没运行就启动，已运行就 `nginx.exe -s reload`。
 4. 打印项目备注、访问地址、实际 `root`。
 
-启动使用的就是 create 里确认过的那份 `php-cgi.exe`。不添加 `-n`，不改 `PHPRC`，因此会加载该 PHP 自带的 `php.ini`。`xdebug.start_with_request=yes` 时，每个请求都会自动去连 PhpStorm 的 `9003`。工具不监听、不占用、不结束 `9003`。
+启动使用的就是 init 里确认过的那份 `php-cgi.exe`。不添加 `-n`，不改 `PHPRC`，因此会加载该 PHP 自带的 `php.ini`。`xdebug.start_with_request=yes` 时，每个请求都会自动去连 PhpStorm 的 `9003`。工具不监听、不占用、不结束 `9003`。
 
 PhpStorm 没开监听时，Xdebug 会等待大约 200 毫秒后继续执行页面。这不是启动失败。
 
@@ -165,7 +165,7 @@ php-dev stop
 停掉本工具启动的这两样：
 
 - 配置里那个 Nginx 目录下的 `nginx.exe`
-- create 里记录的那个 `php-cgi.exe`
+- init 里记录的那个 `php-cgi.exe`
 
 顺序：
 
@@ -185,7 +185,7 @@ php-dev stop
 %USERPROFILE%\.php-dev\config.json
 ```
 
-其中保存 Nginx 目录、`php-cgi.exe` 路径、域名或「使用 IP」、项目备注和 `public` 路径。`create` 再执行一次会覆盖这份配置，并在覆盖前说明将替换旧配置。
+其中保存 Nginx 目录、`php-cgi.exe` 路径、域名或「使用 IP」、项目备注和 `public` 路径。`init` 再执行一次会覆盖这份配置，并在覆盖前说明将替换旧配置。
 
 ## 不在第一版里
 

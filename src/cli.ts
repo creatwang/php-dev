@@ -5,10 +5,11 @@ import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 import pc from "picocolors";
 import { addProject } from "./commands/add.js";
+import { removeProject } from "./commands/remove.js";
 import { printDevPaths } from "./commands/paths.js";
-import { create } from "./commands/create.js";
 import { init } from "./commands/init.js";
-import { update, updateDomain } from "./commands/update.js";
+import { update, updateDomain, updateNginx, updatePhp, updateProject } from "./commands/update.js";
+import { parseUpdateFlag } from "./update-flag.js";
 import { log } from "./commands/log.js";
 import { cancelled } from "./commands/prompt.js";
 import { queue } from "./commands/queue.js";
@@ -34,18 +35,20 @@ program
     styleDescriptionText: (text: string) => pc.dim(text),
   });
 
-program.command("init").description("下载 Nginx，并继续完成项目配置").action(init);
+program.command("init").description("准备 Nginx，并完成项目和域名配置").action(init);
 program
   .command("update")
-  .description("修改已经初始化的配置。只改域名：pdev update -domain")
+  .description("修改已经初始化的配置。可只改一项：-domain / -nginx / -project / -php")
   .argument("[flag]")
   .allowUnknownOption()
   .action((flag?: string) => {
-    if (flag === "-domain" || flag === "--domain") return updateDomain();
-    if (flag) throw new Error("用法：pdev update 或 pdev update -domain");
+    const target = parseUpdateFlag(flag);
+    if (target === "domain") return updateDomain();
+    if (target === "nginx") return updateNginx();
+    if (target === "project") return updateProject();
+    if (target === "php") return updatePhp();
     return update();
   });
-program.command("create").description("配置 Nginx 目录、项目和域名").action(create);
 program
   .command("dev")
   .description("启动项目并输出 Laravel 日志。可写项目名：pdev dev pdms")
@@ -72,6 +75,15 @@ program
   .action((flag?: string) => {
     if (flag === "-project" || flag === "--project") return addProject();
     throw new Error("用法：pdev add -project");
+  });
+program
+  .command("remove")
+  .description("删除项目。用法：pdev remove -project")
+  .argument("[flag]")
+  .allowUnknownOption()
+  .action((flag?: string) => {
+    if (flag === "-project" || flag === "--project") return removeProject();
+    throw new Error("用法：pdev remove -project");
   });
 program
   .command("config")

@@ -63,9 +63,9 @@ TypeScript 用来约束配置文件的结构。Node 20 自带稳定的 `fetch` �
 }
 ```
 
-`host` 为空字符串表示用 IP，对应 Nginx 的 `default_server`。读写前用 `zod` 校验，字段缺失或路径类型不对就提示重新 `create`，不带半份配置去改 Nginx。
+`host` 为空字符串表示用 IP，对应 Nginx 的 `default_server`。读写前用 `zod` 校验，字段缺失或路径类型不对就提示重新 `init`，不带半份配置去改 Nginx。
 
-配置目录在第一次 `create` 时创建。文件编码 UTF-8。
+配置目录在第一次 `init` 时创建。文件编码 UTF-8。
 
 ## Nginx 与 PHP
 

@@ -3,11 +3,9 @@ import path from "node:path";
 import { confirm, input, select } from "@inquirer/prompts";
 import pc from "picocolors";
 import {
-  configExistsMessage,
   configPath,
   defaultFastcgiPort,
   fastcgiPortOf,
-  loadConfig,
   saveConfig,
   type AppConfig,
   type Project,
@@ -21,19 +19,12 @@ import {
 } from "../nginx.js";
 import { findPhpCgi, killPortCommand, listenersOnManagedPorts } from "../process.js";
 import { isForcedHttps, samePath, siteUrl } from "../text.js";
-import { assertWindows } from "../windows.js";
 
 interface Check {
   title: string;
   ok: boolean;
   lines: string[];
   commands?: string[];
-}
-
-export async function create(): Promise<void> {
-  assertWindows();
-  if (await readExisting()) console.log(pc.yellow(configExistsMessage()));
-  await configureAfterNginx(await askNginxDir());
 }
 
 export async function configureAfterNginx(
@@ -51,7 +42,7 @@ export async function configureAfterNginx(
     fastcgiPort: options.defaults?.fastcgiPort ?? defaultFastcgiPort,
     ...(options.nginxVersion ? { nginxVersion: options.nginxVersion } : {}),
   };
-  const retryCommand = options.retryCommand ?? "pdev create";
+  const retryCommand = options.retryCommand ?? "pdev init";
   const checks = await inspect(config);
   printChecks(checks);
 
@@ -92,20 +83,6 @@ export async function configureAfterNginx(
   console.log(`站点文件：${path.join(nginxDir, "conf", "php-dev.conf")}`);
   console.log(`访问地址：${siteUrl(host)}`);
   console.log("启动项目：pdev dev");
-}
-
-async function askNginxDir(): Promise<string> {
-  return input({
-    message: "Nginx 目录（必填）",
-    validate: (value) => {
-      const dir = clean(value);
-      if (!dir) return "请输入 Nginx 安装目录";
-      if (!existsSync(dir)) return `目录不存在：${dir}`;
-      if (!existsSync(nginxExe(dir))) return `这里没有 nginx.exe：${dir}`;
-      if (!existsSync(nginxConf(dir))) return `这里没有 conf\\nginx.conf：${dir}`;
-      return true;
-    },
-  }).then(clean);
 }
 
 async function askProjects(existing?: Project[]): Promise<Project[]> {
@@ -201,7 +178,7 @@ export async function askHost(current?: string): Promise<string> {
   return host;
 }
 
-async function askPhpCgi(current?: string, forceAsk = false): Promise<string> {
+export async function askPhpCgi(current?: string, forceAsk = false): Promise<string> {
   const found = await findPhpCgi();
   if (!forceAsk && found && existsSync(found)) return found;
   if (!found && !current) console.log("PATH 里没有找到 php-cgi.exe。");
@@ -234,7 +211,7 @@ function inspectNginx(nginxDir: string): Check {
     return {
       title: "Nginx 目录",
       ok: false,
-      lines: ["路径错误。重新执行 create，或改配置里的 nginx 路径。", nginxDir],
+      lines: ["路径错误。重新执行 pdev init，或改配置里的 nginx 路径。", nginxDir],
     };
   }
   return { title: "Nginx 目录", ok: true, lines: [nginxDir] };
@@ -385,16 +362,6 @@ function resolvePhpCgi(value: string): string | null {
   const nested = path.join(value, "php-cgi.exe");
   if (existsSync(nested)) return nested;
   return value;
-}
-
-async function readExisting(): Promise<boolean> {
-  try {
-    return (await loadConfig()) !== null;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.log(pc.yellow(message));
-    return true;
-  }
 }
 
 function clean(value: string): string {

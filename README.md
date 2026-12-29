@@ -8,7 +8,7 @@
 
 - Node.js 20 或更高版本
 - pnpm
-- 已安装的 Nginx
+- Nginx。没有的话，`init` 可以下载
 - 带 `php-cgi.exe` 的 PHP。断点调试需要这份 PHP 已经加载 Xdebug
 
 ## 安装
@@ -30,38 +30,17 @@ php-dev -v
 
 ## 初始化
 
-没有现成的 Nginx 时用这个命令。它会先停掉工具启动的 Nginx 和 `php-cgi`，删掉以前下载的 Nginx 目录，再用上下键选择一个稳定版。下载完成后直接进入项目和域名配置，不用填 Nginx 目录，也不用手写版本号。
+第一次配置用这个命令。它会先问 Nginx 从哪里来：下载一份，或者使用本机已有目录。下载时会先停掉工具启动的 Nginx 和 `php-cgi`，删掉以前下载的 Nginx，再用上下键选择稳定版。文件放在 `%USERPROFILE%\.php-dev\nginx\nginx-版本号`。如果选本机目录，目录里要有 `nginx.exe` 和 `conf\nginx.conf`。
 
 ```powershell
 pdev init
 ```
 
-文件放在 `%USERPROFILE%\.php-dev\nginx\nginx-版本号`。每次执行 `init` 都会重新下载。
+接着按提示输入：
 
-已经初始化过、想改项目、域名、PHP 路径或 Nginx 版本时：
-
-```powershell
-pdev update
-pdev update -domain
-```
-
-`update -domain` 只改虚拟域名，并写进 Nginx。直接回车保持现在的域名。改完后如果 Nginx 正在运行，会重新加载配置。hosts 仍要自己改。
-
-这一步可以填版本号，也可以填本机 Nginx 目录。直接回车保持现在的目录。版本号形如 `1.30.9`，会下载并改用新目录。本机目录里要有 `nginx.exe` 和 `conf\nginx.conf`，填了就直接用这一份，不再下载。
-
-配了多个项目时，用上下键选一个，回车后重新填备注名和 `public` 目录。其他项目保持原样。选「完成」就不再改项目。只有一个项目时，直接重新填写，回车保持原值。
-
-## 配置
-
-```powershell
-pdev create
-```
-
-按提示输入：
-
-1. Nginx 安装目录。目录里要有 `nginx.exe` 和 `conf\nginx.conf`。
-2. 项目备注名，以及 `public` 目录。该目录下要有 `index.php`。可以连续添加多个项目。
-3. 虚拟域名。直接回车则用 `http://127.0.0.1`，不需要改 hosts。
+1. 项目备注名，以及 `public` 目录。该目录下要有 `index.php`。可以连续添加多个项目。
+2. 虚拟域名。直接回车则用 `http://127.0.0.1`，不需要改 hosts。
+3. `php-cgi.exe` 路径。PATH 里找得到时会直接使用。
 
 问完后会先打印核对结果，确认后才写入 Nginx：
 
@@ -75,14 +54,37 @@ pdev create
 127.0.0.1 ya.test
 ```
 
-配置保存在 `%USERPROFILE%\.php-dev\config.json`。再次执行 `create` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
+配置保存在 `%USERPROFILE%\.php-dev\config.json`。再次执行 `init` 会覆盖它。已经初始化之后，可以单独加项目，或查看本机路径：
 
 ```powershell
 pdev add -project
+pdev remove -project
 pdev config -path
 ```
 
-`add -project` 只问备注名和 `public` 目录，追加到现有配置里。`config -path` 打印 pdev 目录、配置文件、下载的 Nginx 目录，以及当前正在使用的 Nginx 目录。
+`add -project` 只问备注名和 `public` 目录，追加到现有配置里。`remove -project` 用多选删除项目，至少保留一个。`config -path` 打印 pdev 目录、配置文件、下载的 Nginx 目录，以及当前正在使用的 Nginx 目录。
+
+已经初始化过、想改配置时：
+
+```powershell
+pdev update
+pdev update -domain
+pdev update -nginx
+pdev update -project
+pdev update -php
+```
+
+`pdev update` 会重新确认 Nginx、项目、域名和 PHP，属于整份覆盖。只改一项时用后面这些命令。
+
+`update -domain` 只改虚拟域名，并写进 Nginx。直接回车保持现在的域名。改完后如果 Nginx 正在运行，会重新加载配置。hosts 仍要自己改。
+
+`update -nginx` 只改 Nginx。可以填版本号或本机目录，直接回车保持不变。版本号形如 `1.30.9`，会下载并改用新目录。本机目录里要有 `nginx.exe` 和 `conf\nginx.conf`。
+
+`update -project` 只改已有项目。多个项目时先选一个，再改备注名和 `public` 目录。追加新项目仍用 `pdev add -project`。
+
+`update -php` 只改 `php-cgi.exe` 路径。
+
+整份 `pdev update` 时，Nginx 这一步同样可以填版本号或本机目录。配了多个项目时，用上下键选一个，回车后重新填备注名和 `public` 目录。其他项目保持原样。选「完成」就不再改项目。只有一个项目时，直接重新填写，回车保持原值。
 
 ## 启动和停止
 
