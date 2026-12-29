@@ -133,7 +133,7 @@ php artisan queue:你输入的模式 你输入的驱动 --queue=选中的队列
 
 ## Jenkins 部署
 
-这是临时命令，不依赖 `pdev init`。在当前目录放 `pdev-deploy.yml`，按组分好 Jenkins 地址、用户名、API Token 和任务名。这份文件含 Token，不要提交到 Git。
+这是临时命令，不依赖 `pdev init`。在当前目录放 `pdev-deploy.yml`，按组分好 Jenkins 地址、用户名、API Token 和任务名。同一组可以写多台服务器。完整示例见仓库里的 `pdev-deploy.example.yml`。复制成 `pdev-deploy.yml` 后再填真实 Token。这份文件含 Token，不要提交到 Git。
 
 ```yaml
 测试服:
@@ -143,6 +143,11 @@ php artisan queue:你输入的模式 你输入的驱动 --queue=选中的队列
     jobs:
       - pdms-back
       - pdms-front
+  - url: http://10.0.0.2:8080
+    user: admin
+    token: another-api-token
+    jobs:
+      - pdms-admin
 ```
 
 ```powershell

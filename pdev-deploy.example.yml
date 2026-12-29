@@ -1,0 +1,24 @@
+# 复制为当前目录的 pdev-deploy.yml 后再填真实地址、用户名和 Token。
+# pdev-deploy.yml 含 Token，不要提交到 Git。
+
+测试服:
+  - url: http://10.0.0.1:8080
+    user: admin
+    token: your-api-token
+    jobs:
+      - pdms-back
+      - pdms-front
+  - url: http://10.0.0.2:8080
+    user: admin
+    token: another-api-token
+    jobs:
+      - pdms-admin
+      - pdms-job
+
+预发:
+  - url: http://10.0.0.3:8080
+    user: admin
+    token: third-api-token
+    jobs:
+      - pdms-back
+      - pdms-front
