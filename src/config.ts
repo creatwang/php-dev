@@ -21,6 +21,7 @@ export const configSchema = z.object({
   projects: z.array(projectSchema).min(1),
   queuePicks: z.record(z.array(z.string())).optional(),
   fastcgiPort: z.number().int().min(1).max(65535).optional(),
+  lastProject: z.string().min(1).optional(),
 });
 
 export type Project = z.infer<typeof projectSchema>;
@@ -139,6 +140,7 @@ export async function saveConfig(config: AppConfig): Promise<void> {
   if (next.fastcgiPort === undefined && current?.fastcgiPort !== undefined) {
     next.fastcgiPort = current.fastcgiPort;
   }
+  if (!next.lastProject && current?.lastProject) next.lastProject = current.lastProject;
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, `${JSON.stringify(next, null, 2)}\n`, "utf8");
 }

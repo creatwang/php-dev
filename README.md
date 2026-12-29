@@ -88,12 +88,13 @@ pdev config -path
 
 ```powershell
 pdev dev
+pdev dev pdms
 pdev dev -p 4523
 pdev log
 pdev stop
 ```
 
-`dev` 用上下箭头选择项目，把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并跟着刷该项目的 Laravel 日志。单文件通道看 `storage\logs\laravel.log`，按天分割看当天的 `storage\logs\laravel-日期.log`。日志文件还不存在时会提示，等项目写出后再跟上。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
+`dev` 把站点 `root` 改成该项目的 `public` 目录，然后启动或重新加载 Nginx，并在 `127.0.0.1:4523` 启动 `php-cgi.exe`。可以写项目备注名，例如 `pdev dev pdms`。不写名字时，有上次的项目就继续启动它；还没有上次记录、又配了多个项目，才用上下箭头选择。`-p` 或 `--port` 可以换成其他 FastCGI 端口，同时改 Nginx 的 `fastcgi_pass`。这个端口会写进配置，下次不带 `-p` 仍用上次的值。`80` 和 `9003` 不能拿来给 `php-cgi`。工具会等到 80 和 FastCGI 端口都开始监听，再提示启动成功。启动失败时会打印 Nginx 错误日志末尾。启动成功后留在当前窗口，打印 HTTP 端口、FastCGI 端口、虚拟域名、局域网 IP、对外 IP 和 localhost，并跟着刷该项目的 Laravel 日志。单文件通道看 `storage\logs\laravel.log`，按天分割看当天的 `storage\logs\laravel-日期.log`。日志文件还不存在时会提示，等项目写出后再跟上。按 `Ctrl+C` 会同时停掉 Nginx 和 `php-cgi.exe`。
 
 `log` 输出 Nginx 的 `logs\error.log`。按 `Ctrl+C` 只停止查看，不会关闭站点。
 

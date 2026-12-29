@@ -14,7 +14,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/cli.js",
-    "test": "tsc && node --test test/uninstall.test.ts test/laravel-log.test.ts"
+    "test": "tsc && node --test test/uninstall.test.ts test/laravel-log.test.ts test/dev-start.test.ts"
   },
   "engines": {
     "node": ">=20"
